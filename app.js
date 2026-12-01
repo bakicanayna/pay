@@ -1,5 +1,8 @@
 'use strict';
 const $ = id => document.getElementById(id);
+if (/Mac|iPhone|iPad/.test(navigator.platform || '')) {
+  for (const modifier of document.querySelectorAll('[data-modifier]')) modifier.textContent = '⌘';
+}
 const columns = ['label', 'code', 'status', 'payoff', 'total'];
 const defaultNames = {label:'Label', code:'Code', status:'Status', payoff:'Payoff (bonus)', total:'Total'};
 let names = {...defaultNames};
