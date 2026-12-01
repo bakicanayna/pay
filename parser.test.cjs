@@ -132,3 +132,51 @@ test('custom money headings work with the new auxiliary columns and non-empty st
     assert.equal(page.headings.total,'Amount to pay');
   }
 });
+
+// Actual text/plain clipboard from Select all → Copy on the reported session.
+const headerlessClipboard = `Demo
+Sessions
+Rooms
+Data
+crazy_eights: Card game (crazy eights): session 'uczci81x' (demo)
+Summary
+PayPal / Venmo (0)
+Amazon Gift Cards (0)
+Session
+Session config\tcrazy_eights
+Session code\tuczci81x
+Participation fee\t$0.00
+Total payments\t$0.00
+Mean payment\t$0.00
+
+Participants
+P1\tg7307l69\t\t0/3\t\t\t$0.00\t$0.00
+P2\t8wda7oq3\t\t0/3\t\t\t$0.00\t$0.00
+`;
+test('reported crazy_eights clipboard: sortable headers are absent from text/plain', () => {
+  const page = parser.parsePage(headerlessClipboard);
+  assert.deepEqual(page.rows.map(r=>[r.code,r.label,r.progress,r.status,r.payoff,r.total]),[
+    ['g7307l69','','0/3','','$0.00','$0.00'],
+    ['8wda7oq3','','0/3','','$0.00','$0.00']
+  ]);
+  assert.deepEqual(parser.session(headerlessClipboard),{config:'crazy_eights',code:'uczci81x'});
+});
+test('headerless current rows preserve labels, stopped_at alignment and nonzero amounts', () => {
+  const rows = parser.parse('Participants\nP2\tg7307l69\t10\t3/3\tcrazy_eights.Results\tCompleted\t$7.25\t$9.75\nP1\t8wda7oq3\t2\t1/3\tcrazy_eights.Play\tIn progress\t$1.00\t$3.50');
+  assert.deepEqual(parser.sort(rows).map(r=>[r.label,r.status,r.payoff,r.total]),[
+    ['2','In progress','$1.00','$3.50'],['10','Completed','$7.25','$9.75']
+  ]);
+});
+test('headerless current table-only copy works without page navigation or metadata', () => {
+  const rows = parser.parse('P1\tg7307l69\t\t0/3\t\t\t$0.00\t$0.00');
+  assert.equal(rows.length,1);
+  assert.equal(rows[0].code,'g7307l69');
+});
+test('headerless inference rejects malformed or ambiguous current layouts as a whole', () => {
+  for (const text of [
+    'Participants\nP1\tg7307l69\t\t0/3\t\t\t$0.00\t$0.00\nP2\t8wda7oq3\t\t0/3\t\t$0.00\t$0.00',
+    'Participants\nP1\tinvalid-code\t\t0/3\t\t\t$0.00\t$0.00',
+    'Participants\nP1\tg7307l69\t\tunknown\t\t\t$0.00\t$0.00',
+    'Participants\nP1\tg7307l69\t\t0/3\t\t\t$0.00\tunknown'
+  ]) assert.throws(()=>parser.parsePage(text),/No Participants table found/);
+});

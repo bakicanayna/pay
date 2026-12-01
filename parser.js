@@ -96,6 +96,17 @@
     }
     const page = fromGrid([header, ...tabRows]);
     if (page.rows.length) return page;
+    // oTree's sortable header links are omitted from text/plain selections in
+    // some browsers. Recognize only the complete, fixed eight-column layout:
+    // P<number>, eight-character code, label, progress, stopped_at, status,
+    // bonus, total. Validate every row before inferring a header, so a missing
+    // cell cannot silently shift payments or discard the rest of the table.
+    if (headerStart < 0 && tabRows.length && tabRows.every(cells =>
+      cells.length === 8 && /^P[1-9]\d*$/i.test(clean(cells[0])) &&
+      /^[a-z0-9]{8}$/i.test(clean(cells[1])) &&
+      /^\d+\s*\/\s*\d+$/.test(clean(cells[3])) &&
+      money(cells[6]) !== null && money(cells[7]) !== null
+    )) return fromGrid([['#','Code','Label','Progress','stopped_at','Status','Payoff (bonus)','Total'], ...tabRows]);
     // Whitespace copies retain a progress marker and two payment amounts as row anchors.
     const output = [];
     for (const line of body) {

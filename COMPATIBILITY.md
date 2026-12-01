@@ -12,7 +12,9 @@ The session table includes Session config, Session code, Participation fee, Tota
 
 Each actual page's visible text was imported into the organizer through Source. All **209 participant rows** matched the source Code, Label, Status, Payoff, and Total; session config and code also matched. Blank labels/statuses remained blank. The participant number, Progress, and stopped_at columns were not mistaken for payment fields.
 
-A real Select all → Copy → Paste operation from the public_goods Payments page was also checked, using the browser's HTML and plain-text clipboard formats. Linked Markdown headings and headings copied on separate lines were checked in the browser as well.
+A follow-up audit reproduced a reported failure for crazy_eights session `uczci81x`: the browser's actual `text/plain` clipboard omitted the sortable column headings, while the HTML clipboard retained them. The original DOM-text audit did not cover that difference. The parser now recognizes the complete eight-column headerless layout, validating every row's participant number, code, progress, and payment amounts before inferring column positions. Malformed layouts are rejected rather than partially imported.
+
+All **43 demo payment pages** were then reopened. For each one, actual Select all → Copy was performed in the browser. Its full HTML/plain-text clipboard was pasted into the organizer, then its exact plain-text clipboard was pasted separately with HTML removed. All **86 import checks** passed, comparing all **209 rows** to their source payment cells in both modes. The specifically reported `uczci81x` session's two rows also passed. Linked Markdown headings and headings copied on separate lines were checked in the browser as well.
 
 | Demo | Rows checked |
 | --- | ---: |
@@ -62,6 +64,6 @@ A real Select all → Copy → Paste operation from the public_goods Payments pa
 
 ## Regression checks and scope
 
-`node --test parser.test.cjs cash.test.cjs` passes 24 tests, including current-layout empty cells, linked Markdown, vertical headings, custom payment names with auxiliary columns, populated stopped_at, nonzero amounts, sorting, cash calculation, and rounding. The current-layout fixture comes from public_goods; populated stopped_at/custom-name cases are synthetic regression inputs.
+`node --test parser.test.cjs cash.test.cjs` passes 28 tests, including the reported headerless crazy_eights clipboard, malformed headerless rows, current-layout empty cells, linked Markdown, vertical headings, custom payment names with auxiliary columns, populated stopped_at, nonzero amounts, sorting, cash calculation, and rounding. The current-layout fixture comes from public_goods and the headerless regression fixture from crazy_eights; populated stopped_at/custom-name cases are synthetic regression inputs.
 
 The live demo sessions were inspected in their initial state, with zero payments and blank labels/statuses. Games were not completed. The separate PayPal/Venmo tab redirected to admin login and could not be inspected; provider-specific payment exports are outside this Summary-table audit. This audit does not claim support for every custom oTree admin template or future version.
