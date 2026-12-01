@@ -89,3 +89,46 @@ test('default heading names return on the next standard import', () => {
   parser.parsePage(markdown.replace('Payoff (bonus)', 'Bonus'));
   assert.equal(parser.parsePage(markdown).headings.payoff, 'Payoff (bonus)');
 });
+
+// Captured from the public_goods demo's Summary payments screen on 2026-12-01.
+// All 43 readymade demos used this eight-column layout during the audit.
+const currentHeader = ['#','Code','Label','Progress','stopped_at','Status','Payoff (bonus)','Total'];
+const currentRows = [
+  ['P1','3gbe5u0j','','0/3','','','$0.00','$0.00'],
+  ['P2','71tkflds','','0/3','','','$0.00','$0.00'],
+  ['P3','kfsqw6fr','','0/3','','','$0.00','$0.00']
+];
+const currentSession = 'Session\nSession config\tpublic_goods\nSession code\ti4hidqsp\nParticipation fee\t$0.00\nTotal payments\t$0.00\nMean payment\t$0.00\n\nParticipants\n';
+test('current oTree demo: extra columns and summary above participants preserve alignment', () => {
+  const text = currentSession + [currentHeader,...currentRows].map(row=>row.join('\t')).join('\n');
+  const page = parser.parsePage(text);
+  assert.deepEqual(page.rows.map(row=>[row.code,row.label,row.progress,row.status,row.payoff,row.total]), currentRows.map(row=>[row[1],row[2],row[3],row[5],row[6],row[7]]));
+  assert.deepEqual(parser.session(text), {config:'public_goods',code:'i4hidqsp'});
+});
+test('linked Markdown headings from current oTree remain readable', () => {
+  const header = currentHeader.map(name=>`[${name}](https://demo.on.otree.org/SessionPayments/i4hidqsp#)`);
+  const text = [header,header.map(()=>'---'),...currentRows].map(row=>'| '+row.join(' | ')+' |').join('\n');
+  const page = parser.parsePage(text);
+  assert.equal(page.rows.length,3);
+  assert.equal(page.headings.code,'Code');
+  assert.equal(page.headings.payoff,'Payoff (bonus)');
+  assert.equal(page.headings.total,'Total');
+});
+test('vertical headings support participant numbers and stopped_at without shifting blank cells', () => {
+  const text = currentSession + currentHeader.join('\n') + '\n' + currentRows.map(row=>row.join('\t')).join('\n');
+  assert.equal(parser.parsePage(text).rows.length,3);
+  assert.equal(parser.parsePage(text).rows[0].label,'');
+});
+test('custom money headings work with the new auxiliary columns and non-empty stopped_at', () => {
+  const header = currentHeader.map(name=>name==='Payoff (bonus)'?'Task amount':name==='Total'?'Amount to pay':name);
+  const row = ['P1','3gbe5u0j','12','3/3','public_goods.Results','Completed','$8.00','$10.50'];
+  for (const separator of ['\t','\n']) {
+    const page = parser.parsePage('Participants\n'+header.join(separator)+'\n'+row.join('\t'));
+    assert.equal(page.rows[0].code,'3gbe5u0j');
+    assert.equal(page.rows[0].label,'12');
+    assert.equal(page.rows[0].status,'Completed');
+    assert.equal(page.rows[0].payoff,'$8.00');
+    assert.equal(page.rows[0].total,'$10.50');
+    assert.equal(page.headings.total,'Amount to pay');
+  }
+});

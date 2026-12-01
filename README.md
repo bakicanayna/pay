@@ -6,6 +6,8 @@ A browser-only participant payment organizer. Built with Codex.
 
 Copy the entire oTree Session Payments page and paste it into **Source**. HTML clipboard tables, tab-separated text, and Markdown tables are supported. The app extracts participant rows and preserves empty cells. No installation or build is required; `index.html` also works directly in a browser.
 
+Both legacy and current oTree Payments layouts are supported, including the current `#` and `stopped_at` auxiliary columns, sortable linked headings, and session summaries above the participant table. These auxiliary columns do not shift the five displayed payment fields. See [the demo compatibility audit](COMPATIBILITY.md) for the checked formats and scope.
+
 ## Review payments
 
 Participants start in ascending natural Label order (1, 2, 10). Sort by Label, Code, Status, Payoff, or Total; empty values always sort last. Alternate payment headings are supported and preserved in the table, sort menu, and CSV.

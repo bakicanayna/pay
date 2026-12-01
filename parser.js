@@ -3,8 +3,13 @@
   const fields = ['code', 'label', 'progress', 'status', 'payoff', 'total'];
   const defaultHeadings = {label:'Label', code:'Code', status:'Status', payoff:'Payoff (bonus)', total:'Total'};
   const clean = value => String(value ?? '').replace(/\u00a0/g, ' ').trim();
+  // Current oTree headings are sortable links; Markdown copies retain those links.
+  const headingText = value => clean(value).replace(/\[([^\]]+)\]\((?:[^()]|\([^()]*\))*\)/g, '$1').replace(/[*`]/g, '');
   function heading(value) {
-    const s = clean(value).replace(/[*_`]/g, ' ').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    const text = headingText(value);
+    if (text === '#') return 'number';
+    const s = text.replace(/_/g, ' ').toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
+    if (s === 'stopped at') return 'stoppedAt';
     // Total takes precedence in names such as "Total payoff (including bonus)".
     if (/\b(total|overall|grand|final)\b/.test(s) || /^(amount due|amount payable|payment due)$/.test(s)) return 'total';
     if (/\b(payoff|bonus|earnings|winnings|reward|rewards|prize)\b/.test(s) || /^(task|experiment|experimental) (payment|pay)$/.test(s)) return 'payoff';
@@ -13,18 +18,19 @@
   function schema(cells) {
     const keys = cells.map(heading);
     if (!['code','label','status'].every(key => keys.includes(key))) return null;
-    // Custom payment names are unambiguous in the original oTree layout:
-    // Code / Label / [Progress] / Status / bonus amount / total amount.
-    const prefix = cells.length === 6 ? ['code','label','progress','status'] : ['code','label','status'];
-    if (cells.length === prefix.length + 2 && prefix.every((key, i) => keys[i] === key)) {
-      const a = prefix.length, b = a + 1;
+    // Both legacy and current oTree layouts end in bonus / total. Only infer
+    // custom names when the preceding columns match the known oTree structure.
+    const prefix = keys.slice(0, -2);
+    const core = prefix.filter(key => !['number','progress','stoppedAt'].includes(key));
+    if (core.join(',') === 'code,label,status' && prefix.every(Boolean)) {
+      const a = cells.length - 2, b = a + 1;
       if (!keys[a] && !keys[b]) { keys[a] = 'payoff'; keys[b] = 'total'; }
       else if (!keys[a] && ['payoff','total'].includes(keys[b])) keys[a] = keys[b] === 'total' ? 'payoff' : 'total';
       else if (!keys[b] && ['payoff','total'].includes(keys[a])) keys[b] = keys[a] === 'total' ? 'payoff' : 'total';
     }
     if (!['code','label','status','payoff','total'].every(key => keys.filter(k => k === key).length === 1)) return null;
     const headings = {...defaultHeadings};
-    keys.forEach((key, i) => { if (key && key !== 'progress') headings[key] = clean(cells[i]).replace(/[*`]/g, ''); });
+    keys.forEach((key, i) => { if (Object.hasOwn(headings, key)) headings[key] = headingText(cells[i]); });
     return {keys, headings};
   }
   function isHeader(cells) {
@@ -39,7 +45,7 @@
       if (cells.every(cell => !clean(cell) || /^:?-+:?$/.test(clean(cell)))) continue;
       if (cells.length !== keys.length) break;
       const row = {};
-      keys.forEach((key, i) => { if (key) row[key] = clean(cells[i]); });
+      keys.forEach((key, i) => { if (fields.includes(key)) row[key] = clean(cells[i]); });
       if (!row.code || /^(?:summary|total payments|mean payment)$/i.test(row.code)) break;
       if (money(row.payoff) === null || money(row.total) === null) break;
       row.index = rows.length;
@@ -78,11 +84,16 @@
     const body = end < 0 ? section : section.slice(0, end);
     const tabRows = body.filter(line => line.includes('\t')).map(line => line.split('\t'));
     // Preserve custom names when a browser places one header on each line.
-    const headerStart = body.findIndex(line => heading(line) === 'code');
-    const headerLines = headerStart < 0 ? [] : body.slice(headerStart).map(clean).filter(Boolean);
-    const statusOffset = headerLines.slice(0, 4).findIndex(line => heading(line) === 'status');
-    const vertical = statusOffset < 0 ? null : headerLines.slice(0, statusOffset + 3);
-    const header = vertical && isHeader(vertical) ? vertical : ['Code', 'Label', 'Progress', 'Status', 'Payoff (bonus)', 'Total'];
+    const nonempty = body.map(clean).filter(Boolean);
+    let headerStart = nonempty.findIndex(line => heading(line) === 'code');
+    if (headerStart > 0 && heading(nonempty[headerStart - 1]) === 'number') headerStart--;
+    const headerLines = headerStart < 0 ? [] : nonempty.slice(headerStart, headerStart + 12);
+    let header = ['Code', 'Label', 'Progress', 'Status', 'Payoff (bonus)', 'Total'];
+    for (let length = 5; length <= headerLines.length; length++) {
+      const candidate = headerLines.slice(0, length);
+      if (candidate.some(line => line.includes('\t'))) break;
+      if (isHeader(candidate)) { header = candidate; break; }
+    }
     const page = fromGrid([header, ...tabRows]);
     if (page.rows.length) return page;
     // Whitespace copies retain a progress marker and two payment amounts as row anchors.
