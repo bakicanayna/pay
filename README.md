@@ -2,22 +2,49 @@
 
 A browser-only participant payment organizer. Built with Codex.
 
-Live site: https://bakicanayna.github.io/pay/
+**Live site:** https://bakicanayna.github.io/pay/
 
-Open `index.html` directly in a browser, or serve this directory with any static server. No installation or build is required.
+Copy the entire oTree Session Payments page and paste it into **Source**. HTML clipboard tables, tab-separated text, and Markdown tables are supported. The app extracts participant rows and preserves empty cells. No installation or build is required; `index.html` also works directly in a browser.
 
-Copy the entire oTree Payments page, then paste into the input. HTML clipboard tables, tab-separated browser text, and Markdown tables are supported. Only participant rows are displayed, with empty cells preserved.
+## Review payments
 
-Use **Sort by** and **Order** for Label, Code, Status, Payoff (bonus), or Total. Label defaults to ascending natural order (1, 2, 10). Empty values always sort last; ties keep their original order.
+Participants start in ascending natural Label order (1, 2, 10). Sort by Label, Code, Status, Payoff, or Total; empty values always sort last. Alternate payment headings are supported and preserved in the table, sort menu, and CSV.
 
-Payment headers can use alternate names such as Bonus, Earnings, Reward, Total payment, Final payout, or Amount due. The source names appear in the table, sort menu, and CSV export. In the original Code / Label / [Progress] / Status layout, two custom payment headers are also accepted: the first payment column is the bonus, and the second is the total. Recognized payment headers may appear in a different column order.
+After import, Focus view hides Source and expands the review area. **Edit source** reopens the input without losing the table or display settings.
 
-Each column header has a checkbox to toggle highlighting. Label and Total are highlighted by default. Highlighted cells in the same displayed row share a color: light blue on odd rows, light yellow on even rows. The colors follow the current display order after sorting. Download CSV exports the current sorted rows; CSV does not carry visual highlighting.
+Use **Columns** to select the fields to display, or choose **Label + Total**. The table becomes narrower for fewer columns. Entire rows alternate light blue and light yellow. Large sessions scroll with fixed-height rows and sticky headers.
 
-Pasted data is processed in browser memory. The app does not send or persist participant data. Reloading clears imported data.
+Hover over a Total or Cash total amount to identify its Label. Hover over a Label to see the payment amount; when rounding is active, the tooltip shows Cash total (rounded). Keyboard focus also reveals these tooltips.
 
-Run the parser checks with `node --test parser.test.cjs`.
+**Export CSV** includes the visible columns and, when enabled, the cash breakdown and rounded cash total.
+
+## Prepare cash
+
+Cash breakdown is off by default. Enable it to choose available USD denominations from the **Notes** and **Coins** menus. All denominations are initially selected.
+
+The calculator finds an exact combination with the fewest notes and coins for each participant separately. Aggregate payment amounts are never treated as a single envelope. Payments that cannot be made exactly using the selected denominations are flagged.
+
+Optional **Round up** supports increments such as a nickel, dime, quarter, or whole dollar. Each payment is rounded upward to a multiple of the chosen increment; existing multiples stay unchanged. The additional amount is displayed, and **Cash total (rounded)** is shown separately. The original Total is preserved. Non-dollar amounts are not converted.
+
+## Data and refresh
+
+Imported data and display settings are kept in session storage in the current browser tab so a normal refresh restores them. No participant data is uploaded to or stored on a server. CSV exports are saved to the user's device.
+
+**Clear all** removes the saved tab state, resets the controls, and opens an empty Source field. Common hard-refresh keyboard shortcuts clear the saved state before reloading. Browser-menu hard refreshes cannot reliably be distinguished from normal reloads; use Clear all for an explicit reset.
+
+## Development
+
+Serve this directory with any static server. Run checks with:
+
+```sh
+node --test parser.test.cjs cash.test.cjs
+node --check app.js
+```
+
+Asset query strings in `index.html` use the first 12 characters of each file's SHA-256 hash. Update these after editing an asset to prevent browsers from mixing old and new versions.
 
 ## Disclaimer
 
-This tool is provided “as is,” without warranties. The creators accept no responsibility for errors, discrepancies, or losses arising from its use. Always verify participant details and payment amounts against the original oTree records before making payments. Pasted data is not uploaded or saved by this tool; CSV files are saved only when you choose to export them.
+This tool is provided “as is,” without warranties. The creators accept no responsibility for errors, discrepancies, or losses arising from its use. Always verify participant details and payment amounts against the original oTree records before making payments.
+
+Questions or feedback: [bayna@umd.edu](mailto:bayna@umd.edu)
