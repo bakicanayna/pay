@@ -2,7 +2,7 @@
 
 A browser-only participant payment organizer. Built with Codex.
 
-Live site: https://bakicanayna.github.io/otree-payments/
+Live site: https://bakicanayna.github.io/pay/
 
 Open `index.html` directly in a browser, or serve this directory with any static server. No installation or build is required.
 
