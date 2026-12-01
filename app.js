@@ -38,6 +38,7 @@ function render() {
     $('sort-key').querySelector('option[value="' + key + '"]').textContent = names[key];
   }
   $('session-config').textContent = sessionInfo.config || '—';
+  $('session-config').title = sessionInfo.config || 'No session imported';
   $('session-code').textContent = sessionInfo.code || '—';
   const fragment = document.createDocumentFragment();
   for (const row of ordered()) {
@@ -54,13 +55,17 @@ function render() {
     fragment.append(tr);
   }
   $('rows').replaceChildren(fragment);
-  for (const th of document.querySelectorAll('th[data-key]')) th.classList.toggle('highlight', highlights.has(th.dataset.key));
+  for (const th of document.querySelectorAll('th[data-key]')) {
+    th.classList.toggle('highlight', highlights.has(th.dataset.key));
+    if (th.dataset.key === $('sort-key').value) th.setAttribute('aria-sort', $('sort-direction').value === 'asc' ? 'ascending' : 'descending');
+    else th.removeAttribute('aria-sort');
+  }
   $('empty').hidden = participants.length > 0;
   $('count').textContent = participants.length || '—';
   $('bonus').textContent = participants.length ? amount(participants.reduce((sum, row) => sum + ParticipantParser.money(row.payoff), 0)) : '—';
   $('total').textContent = participants.length ? amount(participants.reduce((sum, row) => sum + ParticipantParser.money(row.total), 0)) : '—';
   $('row-count').textContent = participants.length + ' participants';
-  $('table-caption').textContent = participants.length ? 'Payment list · ' + participants.length + ' participants' : 'Your table will appear here.';
+  $('table-caption').textContent = participants.length ? participants.length + ' imported' : 'No data imported';
   $('sort-description').textContent = names[$('sort-key').value] + ' · ' + ($('sort-direction').value === 'asc' ? 'Ascending' : 'Descending');
   $('export').disabled = !participants.length;
   $('clear').disabled = !$('source').value && !participants.length;
@@ -93,7 +98,7 @@ $('process').addEventListener('click', () => { clearTimeout(inputTimer); process
 function loadSample() { clearTimeout(inputTimer); clipboardHTML = ''; $('source').value = sample; process(); }
 $('sample').addEventListener('click', loadSample);
 $('empty-sample').addEventListener('click', loadSample);
-$('clear').addEventListener('click', () => { clearTimeout(inputTimer); $('source').value = ''; clipboardHTML = ''; participants = []; names = {...defaultNames}; sessionInfo = {config:'', code:''}; render(); message('Your table appears automatically when you paste.'); $('source').focus(); });
+$('clear').addEventListener('click', () => { clearTimeout(inputTimer); $('source').value = ''; clipboardHTML = ''; participants = []; names = {...defaultNames}; sessionInfo = {config:'', code:''}; render(); message('Pasting imports the table automatically.'); $('source').focus(); });
 for (const id of ['sort-key', 'sort-direction']) $(id).addEventListener('change', render);
 for (const input of document.querySelectorAll('[data-highlight]')) input.addEventListener('change', () => { input.checked ? highlights.add(input.dataset.highlight) : highlights.delete(input.dataset.highlight); render(); });
 $('export').addEventListener('click', () => {

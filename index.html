@@ -4,47 +4,50 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Paste your oTree Payments page, sort participants, and highlight columns.">
-  <title>Participants — oTree payment organizer</title>
+  <title>Payments — oTree participant organizer</title>
   <link rel="stylesheet" href="styles.css">
   <script src="parser.js" defer></script>
   <script src="app.js" defer></script>
 </head>
 <body>
-  <header class="topbar"><a href="./" class="brand"><span class="brand-symbol" aria-hidden="true">o<span>t</span></span><span>LAB TOOLS<span class="brand-sub">oTree utilities</span></span></a><span class="local-badge"><span aria-hidden="true">◈</span> Your data stays in your browser</span></header>
+  <header class="app-header">
+    <a href="./" class="brand" aria-label="oTree Payments home">oTree<span class="brand-divider" aria-hidden="true">/</span><span>Payments</span></a>
+    <div class="header-links"><span>Data stays in your browser</span><a href="https://github.com/bakicanayna/pay" target="_blank" rel="noopener noreferrer">GitHub</a></div>
+  </header>
   <main>
-    <div class="intro"><div><p class="eyebrow">OTREE · PAYMENTS</p><h1>Participants, in your order.</h1><p class="lead">Paste your page. Sort payments. Highlight what matters.</p></div><span class="intro-tag">Participants</span></div>
+    <div class="page-title"><h1>Participant payments</h1><p>Import a Payments page from oTree to review and sort your payment list.</p></div>
+    <section class="overview" aria-label="Session and payment summary">
+      <dl class="session-meta"><div class="session-code"><dt>Session code</dt><dd id="session-code">—</dd></div><div class="session-config"><dt>Session config</dt><dd id="session-config">—</dd></div></dl>
+      <dl class="payment-meta"><div><dt>Participants</dt><dd id="count">—</dd></div><div><dt>Total bonus</dt><dd id="bonus">—</dd></div><div class="payment-total"><dt>Total payment</dt><dd id="total">—</dd></div></dl>
+    </section>
     <div class="workspace">
       <aside class="input-panel">
-        <div class="panel-title"><h2>Paste your page</h2><span class="keycap">⌘ / Ctrl + V</span></div>
-        <p class="hint">Select all on your oTree Payments page, copy it, then paste it below.</p>
+        <div class="panel-heading"><h2>Source</h2><button id="sample" class="text-button">Load example</button></div>
+        <p class="hint">Copy the entire oTree Payments page, then paste it below.</p>
         <label for="source" class="sr-only">Copied oTree Payments page</label>
-        <textarea id="source" spellcheck="false" placeholder="Paste your copied page here…&#10;&#10;Participants&#10;Code    Label    Progress    Status    Payoff    Total"></textarea>
-        <div class="source-actions"><button id="process" class="primary">Create table</button><button id="sample" class="text-button">Load example</button></div>
-        <p id="message" role="status" class="message">Your table appears automatically when you paste.</p>
-        <div class="mini-guide"><span class="guide-icon" aria-hidden="true">⌘</span><p><strong>One copy and paste is all it takes.</strong><br>Navigation and summary sections are skipped. Only participant rows are imported.</p></div>
-        <div class="input-footer"><span>HTML table · Plain text · Markdown</span><button id="clear" class="text-button" disabled>Clear</button></div>
+        <textarea id="source" spellcheck="false" placeholder="Paste your copied page here…" aria-describedby="source-help message"></textarea>
+        <div class="source-actions"><button id="process" class="primary">Import participants</button><button id="clear" class="text-button" disabled>Clear</button></div>
+        <p id="message" role="status" class="message">Pasting imports the table automatically.</p>
+        <div id="source-help" class="source-help"><p>HTML tables, plain text and Markdown.</p><p>Only participant rows are imported. Each paste replaces the current list.</p></div>
       </aside>
       <section class="results" aria-label="Participant results">
-        <section class="session-panel" aria-labelledby="session-title"><h2 id="session-title">Session</h2><dl><div><dt>Session config</dt><dd id="session-config">—</dd></div><div><dt>Session code</dt><dd id="session-code">—</dd></div></dl></section>
-        <div class="stats"><div class="stat"><span>Participants</span><strong id="count">—</strong></div><div class="stat"><span>Total bonus</span><strong id="bonus">—</strong></div><div class="stat total-stat"><span>Total payment</span><strong id="total">—</strong></div></div>
-        <div class="table-card">
-          <div class="table-heading"><div><h2>Participants</h2><p id="table-caption">Your table will appear here.</p></div><button id="export" class="secondary" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>Download CSV</button></div>
-          <div class="toolbar"><div class="sort-controls"><label for="sort-key">Sort by<select id="sort-key" aria-label="Sort by"><option value="label">Label</option><option value="code">Code</option><option value="status">Status</option><option value="payoff">Payoff (bonus)</option><option value="total">Total</option></select></label><label for="sort-direction">Order<select id="sort-direction" aria-label="Order"><option value="asc">Ascending</option><option value="desc">Descending</option></select></label></div><span class="highlight-hint"><span class="yellow-swatch" aria-hidden="true"></span>Select a header checkbox to highlight its column</span></div>
+        <div class="table-heading"><div class="table-title"><h2>Participants</h2><span id="table-caption">No data imported</span></div><button id="export" class="secondary" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>Export CSV</button></div>
+        <div class="toolbar"><div class="sort-controls"><label for="sort-key">Sort by<select id="sort-key" aria-label="Sort by"><option value="label">Label</option><option value="code">Code</option><option value="status">Status</option><option value="payoff">Payoff (bonus)</option><option value="total">Total</option></select></label><label for="sort-direction"><span class="sr-only">Order</span><select id="sort-direction" aria-label="Order"><option value="asc">Ascending</option><option value="desc">Descending</option></select></label></div><span class="highlight-hint"><span class="color-key" aria-hidden="true"><i></i><i></i></span>Check columns to highlight</span></div>
+        <div class="table-surface">
           <div class="table-scroll"><table id="participants"><thead><tr>
-            <th scope="col" data-key="label" class="highlight"><div><span>Label</span><label class="highlight-toggle" title="Highlight Label column"><input type="checkbox" data-highlight="label" aria-label="Highlight Label column" checked><span aria-hidden="true"></span></label></div></th>
-            <th scope="col" data-key="code"><div><span>Code</span><label class="highlight-toggle" title="Highlight Code column"><input type="checkbox" data-highlight="code" aria-label="Highlight Code column"><span aria-hidden="true"></span></label></div></th>
-            <th scope="col" data-key="status"><div><span>Status</span><label class="highlight-toggle" title="Highlight Status column"><input type="checkbox" data-highlight="status" aria-label="Highlight Status column"><span aria-hidden="true"></span></label></div></th>
-            <th scope="col" data-key="payoff" class="number"><div><span>Payoff (bonus)</span><label class="highlight-toggle" title="Highlight Payoff column"><input type="checkbox" data-highlight="payoff" aria-label="Highlight Payoff column"><span aria-hidden="true"></span></label></div></th>
-            <th scope="col" data-key="total" class="number highlight"><div><span>Total</span><label class="highlight-toggle" title="Highlight Total column"><input type="checkbox" data-highlight="total" aria-label="Highlight Total column" checked><span aria-hidden="true"></span></label></div></th>
+            <th scope="col" data-key="label" class="highlight"><div><span>Label</span><label class="highlight-toggle" title="Highlight Label column"><input type="checkbox" data-highlight="label" aria-label="Highlight Label column" checked></label></div></th>
+            <th scope="col" data-key="code"><div><span>Code</span><label class="highlight-toggle" title="Highlight Code column"><input type="checkbox" data-highlight="code" aria-label="Highlight Code column"></label></div></th>
+            <th scope="col" data-key="status"><div><span>Status</span><label class="highlight-toggle" title="Highlight Status column"><input type="checkbox" data-highlight="status" aria-label="Highlight Status column"></label></div></th>
+            <th scope="col" data-key="payoff" class="number"><div><span>Payoff (bonus)</span><label class="highlight-toggle" title="Highlight Payoff column"><input type="checkbox" data-highlight="payoff" aria-label="Highlight Payoff column"></label></div></th>
+            <th scope="col" data-key="total" class="number highlight"><div><span>Total</span><label class="highlight-toggle" title="Highlight Total column"><input type="checkbox" data-highlight="total" aria-label="Highlight Total column" checked></label></div></th>
           </tr></thead><tbody id="rows"></tbody></table></div>
-          <div id="empty" class="empty"><div class="empty-icon" aria-hidden="true"><span></span><span></span><span></span></div><h3>Paste it. Get it sorted.</h3><p>Participants are sorted by Label in ascending order.<br>Selected columns alternate light blue and light yellow by row.</p><button id="empty-sample" class="text-button">Try an example table</button></div>
+          <div id="empty" class="empty"><h3>No participants yet</h3><p>Paste your Payments page into Source to get started.</p><button id="empty-sample" class="text-button">Or try the example</button></div>
           <div class="table-footer"><span id="row-count">0 participants</span><span id="sort-description">Label · Ascending</span></div>
         </div>
-        <p class="result-note">Empty values appear as “—” and are always sorted last.</p>
+        <p class="result-note">Empty values are shown as “—” and sorted last. Highlighted columns share the same color within each row.</p>
       </section>
     </div>
-    <footer class="page-footer"><span>LAB TOOLS <span class="footer-divider">/</span> Participant sorter</span><span>From experiment to payment list.</span></footer>
-    <div class="legal-footer" role="note" aria-label="Disclaimer"><p><strong>Built with Codex.</strong> Pasted participant data is processed in your browser and is not uploaded or saved by this tool. Files are saved only when you choose to export them.</p><p>This tool is provided “as is,” without warranties. The creators accept no responsibility for errors, discrepancies, or losses arising from its use. Always verify participant details and payment amounts against the original oTree records before making payments.</p></div>
+    <footer class="legal-footer" aria-label="Disclaimer and contact"><p><strong>Built with Codex.</strong> Pasted participant data is processed in your browser and is not uploaded or saved by this tool. Files are saved only when you choose to export them.</p><p>This tool is provided “as is,” without warranties. The creators accept no responsibility for errors, discrepancies, or losses arising from its use. Always verify participant details and payment amounts against the original oTree records before making payments.</p><p class="contact">Questions or feedback? <a href="mailto:bayna@umd.edu">bayna@umd.edu</a></p></footer>
   </main>
 </body>
 </html>
