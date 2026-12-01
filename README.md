@@ -8,7 +8,7 @@ Copy the entire oTree Session Payments page and paste it into **Source**. HTML c
 
 Both legacy and current oTree Payments layouts are supported, including the current `#` and `stopped_at` auxiliary columns, sortable linked headings, and session summaries above the participant table. These auxiliary columns do not shift the five displayed payment fields. See [the demo compatibility audit](COMPATIBILITY.md) for the checked formats and scope.
 
-Some browsers omit the sortable column headings from the plain-text clipboard. The current eight-column oTree layout is also recognized without headings, using participant numbers, codes, progress, and payment amounts to validate the complete table before importing it.
+Some browsers omit the sortable column headings from the clipboard. The current eight-column oTree layout is also recognized with missing or empty headings in tab-separated text, Markdown, and HTML. Participant numbers, codes, progress, and payment amounts validate the complete table before importing it. Blank Markdown header rows and separators are ignored; session and summary tables stay separate.
 
 ## Review payments
 

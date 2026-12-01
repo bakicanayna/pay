@@ -203,3 +203,26 @@ test('participant-number fallback follows the # heading when columns are reorder
   assert.equal(rows[0].label,'P4');
   assert.equal(rows[0].total,'$10.50');
 });
+const banditMarkdown = require('node:fs').readFileSync(require('node:path').join(__dirname,'fixtures/bandit-empty-headings.md'),'utf8');
+test('reported bandit Markdown with empty column headings imports all six participant identifiers', () => {
+  const page = parser.parsePage(banditMarkdown);
+  assert.deepEqual(page.rows.map(r=>[r.label,r.code,r.status,r.payoff,r.total]),[
+    ['P1','8p89c0r2','','$0.00','$0.00'],
+    ['P2','5vvsqfbr','','$0.00','$0.00'],
+    ['P3','z1xum44u','','$0.00','$0.00'],
+    ['P4','furv9cey','','$0.00','$0.00'],
+    ['P5','zs30k3m2','','$0.00','$0.00'],
+    ['P6','wgaz3gzz','','$0.00','$0.00']
+  ]);
+  assert.deepEqual(parser.session(banditMarkdown),{config:'bandit',code:'ud7z5xk5'});
+});
+test('empty-heading Markdown keeps explicit labels and excludes a following Summary', () => {
+  const text = banditMarkdown.replace('| P1 | 8p89c0r2 |   |','| P1 | 8p89c0r2 | Terminal 12 |')+'\n### Summary\n| Total payments | $0.00 |';
+  const rows=parser.parse(text);
+  assert.equal(rows.length,6);
+  assert.equal(rows[0].label,'Terminal 12');
+  assert.equal(rows[1].label,'P2');
+});
+test('empty-heading Markdown rejects a damaged payment row without silently truncating the list', () => {
+  assert.throws(()=>parser.parse(banditMarkdown.replace('| P6 | wgaz3gzz |   | 0/3 |   |   | $0.00 | $0.00 |','| P6 | wgaz3gzz |   | 0/3 |   | $0.00 | $0.00 |')),/No Participants table found/);
+});
