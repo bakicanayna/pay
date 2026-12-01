@@ -8,10 +8,10 @@ let sessionInfo = {config:'', code:''};
 let clipboardHTML = '';
 const highlights = new Set(['label', 'total']);
 const sample = `oTree\nDemo   Sessions   Rooms   Data   Server Check
-Engineering (Pre-Screened) · Bill-Only Disclosure: session 'hvjcd1dg' (demo)
+Public Goods: session '123abc' (demo)
 Session
-Session config\tshort_estimation_2_engineering_bill_only
-Session code\thvjcd1dg
+Session config\tpublic_goods
+Session code\t123abc
 Participation fee\t$2.50
 Participants
 Code\tLabel\tProgress\tStatus\tPayoff (bonus)\tTotal

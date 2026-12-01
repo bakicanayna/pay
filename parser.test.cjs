@@ -3,7 +3,7 @@ const assert = require('node:assert/strict');
 const parser = require('./parser.js');
 const markdown = `oTree
 ### Session
-| Session code | hvjcd1dg |
+| Session code | 123abc |
 ### Participants
 | Code | Label | Progress | Status | Payoff (bonus) | Total |
 | --- | --- | --- | --- | --- | --- |
@@ -24,7 +24,7 @@ test('user example: preserve empty cells and exclude session and summary', () =>
   assert.deepEqual(parser.sort(rows).map(r => r.code), rows.map(r => r.code));
 });
 test('browser tab-separated selection preserves blanks', () => {
-  const text = 'Session\nSession code\thvjcd1dg\nParticipants\nCode\tLabel\tProgress\tStatus\tPayoff (bonus)\tTotal\ni1qujqz5\t\t0/15\t\t$0.00\t$2.50\nyztkak31\t2\t15/15\tCompleted\t$10.00\t$12.50\n\nSummary\nTotal payments\t$15.00';
+  const text = 'Session\nSession code\t123abc\nParticipants\nCode\tLabel\tProgress\tStatus\tPayoff (bonus)\tTotal\ni1qujqz5\t\t0/15\t\t$0.00\t$2.50\nyztkak31\t2\t15/15\tCompleted\t$10.00\t$12.50\n\nSummary\nTotal payments\t$15.00';
   const rows = parser.parse(text);
   assert.equal(rows.length, 2);
   assert.equal(rows[0].label, '');
@@ -45,14 +45,14 @@ test('whitespace row fallback handles missing label and status', () => {
   assert.equal(rows[1].label, '12');
 });
 test('invalid input produces actionable error', () => {
-  assert.throws(() => parser.parse('oTree Session code hvjcd1dg'), /No Participants table found/);
+  assert.throws(() => parser.parse('oTree Session code 123abc'), /No Participants table found/);
 });
 test('session metadata comes from Markdown, tab-separated and vertical copies', () => {
   for (const text of [
-    '### Session\n| Session config | short_estimation_2_engineering_bill_only |\n| --- | --- |\n| Session code | hvjcd1dg |',
-    'Session\nSession config\tshort_estimation_2_engineering_bill_only\nSession code\thvjcd1dg',
-    'Session\nSession config\nshort_estimation_2_engineering_bill_only\nSession code\nhvjcd1dg'
-  ]) assert.deepEqual(parser.session(text), {config:'short_estimation_2_engineering_bill_only', code:'hvjcd1dg'});
+    '### Session\n| Session config | public_goods |\n| --- | --- |\n| Session code | 123abc |',
+    'Session\nSession config\tpublic_goods\nSession code\t123abc',
+    'Session\nSession config\npublic_goods\nSession code\n123abc'
+  ]) assert.deepEqual(parser.session(text), {config:'public_goods', code:'123abc'});
   assert.deepEqual(parser.session('Participants\nCode\tLabel'), {config:'',code:''});
 });
 test('alternate payment names preserve source headings and monetary sorting', () => {
