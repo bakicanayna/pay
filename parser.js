@@ -46,6 +46,9 @@
       if (cells.length !== keys.length) break;
       const row = {};
       keys.forEach((key, i) => { if (fields.includes(key)) row[key] = clean(cells[i]); });
+      // Use oTree's visible participant identifier when no custom Label is set.
+      const numberIndex = keys.indexOf('number');
+      if (!row.label && numberIndex >= 0) row.label = clean(cells[numberIndex]);
       if (!row.code || /^(?:summary|total payments|mean payment)$/i.test(row.code)) break;
       if (money(row.payoff) === null || money(row.total) === null) break;
       row.index = rows.length;

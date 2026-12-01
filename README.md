@@ -14,6 +14,8 @@ Some browsers omit the sortable column headings from the plain-text clipboard. T
 
 Participants start in ascending natural Label order (1, 2, 10). Sort by Label, Code, Status, Payoff, or Total; empty values always sort last. Alternate payment headings are supported and preserved in the table, sort menu, and CSV.
 
+When the source Label is empty, the `#` column's participant identifier (P1, P2, etc.) is used as the displayed/exported Label. Explicit labels take precedence. These identifiers sort naturally as P1, P2, P10; if neither a Label nor a participant identifier is available, the Label remains empty.
+
 After import, Focus view hides Source and expands the review area. **Edit source** reopens the input without losing the table or display settings.
 
 Use **Columns** to select the fields to display, or choose **Label + Total**. The table becomes narrower for fewer columns. Entire rows alternate light blue and light yellow. Large sessions scroll with fixed-height rows and sticky headers.

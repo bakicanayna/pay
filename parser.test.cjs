@@ -102,7 +102,7 @@ const currentSession = 'Session\nSession config\tpublic_goods\nSession code\ti4h
 test('current oTree demo: extra columns and summary above participants preserve alignment', () => {
   const text = currentSession + [currentHeader,...currentRows].map(row=>row.join('\t')).join('\n');
   const page = parser.parsePage(text);
-  assert.deepEqual(page.rows.map(row=>[row.code,row.label,row.progress,row.status,row.payoff,row.total]), currentRows.map(row=>[row[1],row[2],row[3],row[5],row[6],row[7]]));
+  assert.deepEqual(page.rows.map(row=>[row.code,row.label,row.progress,row.status,row.payoff,row.total]), currentRows.map(row=>[row[1],row[2]||row[0],row[3],row[5],row[6],row[7]]));
   assert.deepEqual(parser.session(text), {config:'public_goods',code:'i4hidqsp'});
 });
 test('linked Markdown headings from current oTree remain readable', () => {
@@ -117,7 +117,7 @@ test('linked Markdown headings from current oTree remain readable', () => {
 test('vertical headings support participant numbers and stopped_at without shifting blank cells', () => {
   const text = currentSession + currentHeader.join('\n') + '\n' + currentRows.map(row=>row.join('\t')).join('\n');
   assert.equal(parser.parsePage(text).rows.length,3);
-  assert.equal(parser.parsePage(text).rows[0].label,'');
+  assert.equal(parser.parsePage(text).rows[0].label,'P1');
 });
 test('custom money headings work with the new auxiliary columns and non-empty stopped_at', () => {
   const header = currentHeader.map(name=>name==='Payoff (bonus)'?'Task amount':name==='Total'?'Amount to pay':name);
@@ -156,8 +156,8 @@ P2\t8wda7oq3\t\t0/3\t\t\t$0.00\t$0.00
 test('reported crazy_eights clipboard: sortable headers are absent from text/plain', () => {
   const page = parser.parsePage(headerlessClipboard);
   assert.deepEqual(page.rows.map(r=>[r.code,r.label,r.progress,r.status,r.payoff,r.total]),[
-    ['g7307l69','','0/3','','$0.00','$0.00'],
-    ['8wda7oq3','','0/3','','$0.00','$0.00']
+    ['g7307l69','P1','0/3','','$0.00','$0.00'],
+    ['8wda7oq3','P2','0/3','','$0.00','$0.00']
   ]);
   assert.deepEqual(parser.session(headerlessClipboard),{config:'crazy_eights',code:'uczci81x'});
 });
@@ -179,4 +179,27 @@ test('headerless inference rejects malformed or ambiguous current layouts as a w
     'Participants\nP1\tg7307l69\t\tunknown\t\t\t$0.00\t$0.00',
     'Participants\nP1\tg7307l69\t\t0/3\t\t\t$0.00\tunknown'
   ]) assert.throws(()=>parser.parsePage(text),/No Participants table found/);
+});
+test('participant-number labels sort naturally and stay paired with their payments', () => {
+  const text = [currentHeader,
+    ['P10','3gbe5u0j','','3/3','','Completed','$7.25','$9.75'],
+    ['P2','71tkflds','','3/3','','Completed','$1.00','$3.50'],
+    ['P1','kfsqw6fr','','0/3','','','$0.00','$2.50']
+  ].map(row=>row.join('\t')).join('\n');
+  const rows = parser.parse(text);
+  assert.deepEqual(parser.sort(rows).map(row=>[row.label,row.total]),[['P1','$2.50'],['P2','$3.50'],['P10','$9.75']]);
+  assert.deepEqual(parser.sort(rows,'label','desc').map(row=>row.label),['P10','P2','P1']);
+});
+test('explicit labels take precedence over participant numbers, including zero', () => {
+  const text = [currentHeader,
+    ['P1','3gbe5u0j','Terminal 12','3/3','','Completed','$8.00','$10.50'],
+    ['P2','71tkflds','0','0/3','','','$0.00','$2.50'],
+    ['P3','kfsqw6fr',' ','0/3','','','$0.00','$2.50']
+  ].map(row=>row.join('\t')).join('\n');
+  assert.deepEqual(parser.parse(text).map(row=>row.label),['Terminal 12','0','P3']);
+});
+test('participant-number fallback follows the # heading when columns are reordered', () => {
+  const rows = parser.parse('Total\t#\tLabel\tStatus\tCode\tBonus\n$10.50\tP4\t\tCompleted\t3gbe5u0j\t$8.00');
+  assert.equal(rows[0].label,'P4');
+  assert.equal(rows[0].total,'$10.50');
 });
