@@ -369,19 +369,21 @@ function clearRowMarks() {
   markedRows.clear();
   for(const row of $('rows').querySelectorAll('.is-marked')){row.classList.remove('is-marked');row.setAttribute('aria-selected','false');}
 }
-function markPaymentRow(row) {
-  markedRows.add(Number(row.dataset.participantIndex));
-  row.classList.add('is-marked');row.setAttribute('aria-selected','true');saveState();
+function togglePaymentRow(row) {
+  const index=Number(row.dataset.participantIndex);
+  if(markedRows.has(index))markedRows.delete(index);else markedRows.add(index);
+  const selected=markedRows.has(index);
+  row.classList.toggle('is-marked',selected);row.setAttribute('aria-selected',String(selected));saveState();
 }
 document.addEventListener('click',event=>{
   const row=event.target.closest('#rows > tr');
-  if(row)markPaymentRow(row);
+  if(row)togglePaymentRow(row);
   else if(markedRows.size&&!document.querySelector('.table-surface').contains(event.target)){clearRowMarks();saveState();}
 });
 $('participants').addEventListener('keydown',event=>{
   if(event.key!=='Enter'&&event.key!==' ')return;
   const row=event.target.closest('#rows > tr');
-  if(row){event.preventDefault();markPaymentRow(row);}
+  if(row){event.preventDefault();togglePaymentRow(row);}
 });
 document.addEventListener('click',event=>{for(const menu of document.querySelectorAll('.column-picker,.denom-picker'))if(menu.open&&!menu.contains(event.target))menu.open=false;});
 document.addEventListener('keydown',event=>{

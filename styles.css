@@ -44,6 +44,6 @@ main{max-width:1560px;margin:0 auto;padding:28px 36px 0}.page-title{margin-botto
 
 /* Temporary payment-preparation marks; clicking outside the table clears them. */
 #participants tbody tr{cursor:pointer}
-#participants tbody tr.is-marked td{background:#e5e8ed}
-#participants tbody tr.is-marked td:first-child{box-shadow:inset 3px 0 #8995a6}
+#participants tbody tr.is-marked td{background:#d8c4ed;color:#3d2b54}
+#participants tbody tr.is-marked td:first-child{box-shadow:inset 5px 0 #75439e}
 #participants tbody tr:focus-visible{outline:2px solid #6b819f;outline-offset:-2px}
