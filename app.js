@@ -8,6 +8,7 @@ const defaultNames = {label:'Label', code:'Code', status:'Status', payoff:'Payof
 const denominations = [10000,5000,2000,1000,500,200,100,50,25,10,5,1];
 const visibleColumns = new Set(columns);
 const selectedDenominations = new Set(denominations);
+const markedRows = new Set();
 const storageKey = 'otree-payments-tab-v2';
 let names = {...defaultNames};
 let participants = [];
@@ -44,7 +45,7 @@ const denominationLabel = cents => cents >= 100 ? '$' + cents / 100 : cents + 'Â
 function saveState() {
   try {
     if (!participants.length && !$('source').value.trim()) { sessionStorage.removeItem(storageKey); return; }
-    sessionStorage.setItem(storageKey, JSON.stringify({version:2,participants,names,sessionInfo,source:$('source').value,html:clipboardHTML,focused:isFocused,columns:[...visibleColumns],denominations:[...selectedDenominations],sort:$('sort-key').value,direction:$('sort-direction').value,cash:$('cash-enable').checked,round:$('round-enable').checked,step:$('round-step').value,columnMapping:lastMapping}));
+    sessionStorage.setItem(storageKey, JSON.stringify({version:2,participants,names,sessionInfo,source:$('source').value,html:clipboardHTML,focused:isFocused,columns:[...visibleColumns],denominations:[...selectedDenominations],sort:$('sort-key').value,direction:$('sort-direction').value,cash:$('cash-enable').checked,round:$('round-enable').checked,step:$('round-step').value,columnMapping:lastMapping,markedRows:[...markedRows]}));
   } catch { message('This browser could not keep the current state for refresh. You can still use and export the table.','error'); }
 }
 function restoreState() {
@@ -53,6 +54,7 @@ function restoreState() {
     if (!saved || saved.version !== 2 || !Array.isArray(saved.participants)) return;
     if (!saved.participants.every(row => row && typeof row.code === 'string' && typeof row.total === 'string' && typeof row.payoff === 'string')) throw new Error('Invalid state');
     participants = saved.participants.map((row,index) => ({code:row.code,label:String(row.label || ''),status:String(row.status || ''),progress:String(row.progress || ''),payoff:row.payoff,total:row.total,index}));
+    for(const index of Array.isArray(saved.markedRows)?saved.markedRows:[])if(Number.isInteger(index)&&index>=0&&index<participants.length)markedRows.add(index);
     for (const key of columns) names[key] = typeof saved.names?.[key] === 'string' ? saved.names[key] : defaultNames[key];
     sessionInfo = {config:String(saved.sessionInfo?.config || ''),code:String(saved.sessionInfo?.code || '')};
     $('source').value = typeof saved.source === 'string' ? saved.source : '';
@@ -172,6 +174,9 @@ function render() {
   const fragment = document.createDocumentFragment();
   for (const row of ordered()) {
     const tr = document.createElement('tr');
+    tr.dataset.participantIndex=String(row.index);tr.tabIndex=0;
+    tr.classList.toggle('is-marked',markedRows.has(row.index));
+    tr.setAttribute('aria-selected',String(markedRows.has(row.index)));
     for (const key of columns) {
       if (!visibleColumns.has(key)) continue;
       const td = document.createElement('td'); td.dataset.key = key; td.textContent = row[key] || 'â€”';
@@ -297,6 +302,7 @@ function openMapping() {
   return true;
 }
 function process({enterFocus = false} = {}) {
+  clearRowMarks();
   closeMapping();
   sessionInfo = ParticipantParser.session($('source').value,clipboardHTML,DOMParser);
   if (!$('source').value.trim() && !clipboardHTML) { participants=[]; render(); message('Paste your oTree Payments page first.'); return; }
@@ -311,6 +317,7 @@ function process({enterFocus = false} = {}) {
   } catch(error) { participants=[]; render(); if(openMapping())message('Choose the source columns in Map columns, then review and apply the preview.');else message(error.message,'error'); }
 }
 function clearAll() {
+  clearRowMarks();
   resetMapping();
   clearTimeout(inputTimer); $('source').value=''; clipboardHTML=''; participants=[]; names={...defaultNames}; sessionInfo={config:'',code:''}; isFocused=false;
   visibleColumns.clear(); for(const key of columns) visibleColumns.add(key);
@@ -338,6 +345,7 @@ $('mapping-cancel').addEventListener('click',()=>{closeMapping();$('map-columns'
 $('mapping-apply').addEventListener('click',()=>{
   try{
     const page=ParticipantParser.mapTable(mappingTables[mappingConfig.tableIndex],mappingConfig);
+    clearRowMarks();
     participants=page.rows;names=page.headings;sessionInfo=ParticipantParser.session($('source').value,clipboardHTML,DOMParser);
     lastMapping={tableIndex:mappingConfig.tableIndex,hasHeader:mappingConfig.hasHeader,mapping:{...mappingConfig.mapping}};
     closeMapping();isFocused=true;render();message(participants.length+' participants imported with your column choices.','success');$('focus-toggle').focus({preventScroll:true});
@@ -357,6 +365,24 @@ for(const value of denominations){
   input.addEventListener('change',()=>{input.checked?selectedDenominations.add(value):selectedDenominations.delete(value);render();});
 }
 $('cash-reset').addEventListener('click',()=>{for(const d of denominations)selectedDenominations.add(d);render();});
+function clearRowMarks() {
+  markedRows.clear();
+  for(const row of $('rows').querySelectorAll('.is-marked')){row.classList.remove('is-marked');row.setAttribute('aria-selected','false');}
+}
+function markPaymentRow(row) {
+  markedRows.add(Number(row.dataset.participantIndex));
+  row.classList.add('is-marked');row.setAttribute('aria-selected','true');saveState();
+}
+document.addEventListener('click',event=>{
+  const row=event.target.closest('#rows > tr');
+  if(row)markPaymentRow(row);
+  else if(markedRows.size&&!document.querySelector('.table-surface').contains(event.target)){clearRowMarks();saveState();}
+});
+$('participants').addEventListener('keydown',event=>{
+  if(event.key!=='Enter'&&event.key!==' ')return;
+  const row=event.target.closest('#rows > tr');
+  if(row){event.preventDefault();markPaymentRow(row);}
+});
 document.addEventListener('click',event=>{for(const menu of document.querySelectorAll('.column-picker,.denom-picker'))if(menu.open&&!menu.contains(event.target))menu.open=false;});
 document.addEventListener('keydown',event=>{
   if(event.key==='Escape'){for(const menu of document.querySelectorAll('.column-picker,.denom-picker'))if(menu.open){menu.open=false;menu.querySelector('summary').focus();}}

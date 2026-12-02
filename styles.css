@@ -41,3 +41,9 @@ main{max-width:1560px;margin:0 auto;padding:28px 36px 0}.page-title{margin-botto
 #participants tbody tr{height:48px}#participants tbody td{height:48px}#participants thead th{height:44px}#participants th[data-key="label"]{min-width:88px}#participants th[data-key="code"]{min-width:140px}#participants th[data-key="status"]{min-width:130px}#participants th[data-key="payoff"]{min-width:150px}#participants th[data-key="total"]{min-width:110px}#participants th[data-key="cash-total"]{min-width:185px}#participants th[data-key="cash"]{min-width:240px}.table-heading{flex-wrap:wrap;row-gap:12px}.toolbar{flex-wrap:wrap;row-gap:12px}.sort-controls{flex-shrink:0;flex-wrap:wrap;row-gap:8px}.view-controls{flex-wrap:wrap;row-gap:9px}.table-scroll{overscroll-behavior:contain}.column-popover,.denomination-menu{max-height:min(360px,60vh);overflow-y:auto;overscroll-behavior:contain}
 
 .results.mapping-empty .toolbar,.results.mapping-empty .table-surface,.results.mapping-empty .result-note,.results.mapping-empty .cash-panel{display:none}
+
+/* Temporary payment-preparation marks; clicking outside the table clears them. */
+#participants tbody tr{cursor:pointer}
+#participants tbody tr.is-marked td{background:#e5e8ed}
+#participants tbody tr.is-marked td:first-child{box-shadow:inset 3px 0 #8995a6}
+#participants tbody tr:focus-visible{outline:2px solid #6b819f;outline-offset:-2px}
