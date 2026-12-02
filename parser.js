@@ -134,6 +134,7 @@
     return {rows:[], headings:{...defaultHeadings}};
   }
   function parsePage(text, html, DOMParserClass) {
+    html=html || (/<table[\s>]/i.test(String(text))?text:'');
     const page = htmlPage(html, DOMParserClass);
     const result = page.rows.length ? page : textPage(text);
     if (!result.rows.length) throw new Error('No Participants table found. Copy and paste the entire oTree Payments page, or the participant table with its column headers.');
@@ -153,6 +154,7 @@
     });
   }
   function session(text, html, DOMParserClass) {
+    html=html || (/<table[\s>]/i.test(String(text))?text:'');
     const result = {config:'', code:''};
     const assign = (key, value) => {
       const field = clean(key).replace(/[*_`]/g, '').toLowerCase();
@@ -176,7 +178,124 @@
     }
     return result;
   }
-  const api = {parse, parsePage, parseText, parseHTML, sort, money, session};
+  // Manual mapping uses the same cell grids for every clipboard format.
+  function describeTable(table, hasHeader = table.hasHeader) {
+    const grid = table.grid.filter(row => !row.every(cell => !clean(cell) || /^:?-+:?$/.test(clean(cell))));
+    const width = hasHeader && grid.length ? grid[0].length : Math.max(0, ...grid.map(row => row.length));
+    return {
+      headers: Array.from({length:width}, (_, i) => hasHeader ? headingText(grid[0]?.[i]) || 'Column '+(i+1) : 'Column '+(i+1)),
+      rows: grid.slice(hasHeader ? 1 : 0).map(row => row.map(clean)), width
+    };
+  }
+  function delimitedRows(text, delimiter) {
+    const rows = []; let row = [], cell = '', quoted = false;
+    for (let i=0; i<text.length; i++) {
+      const char=text[i];
+      if (char==='"') {
+        if (quoted && text[i+1]==='"') {cell+='"';i++;}
+        else if (quoted || !cell.trim()) quoted=!quoted;
+        else cell+=char;
+      } else if (char===delimiter && !quoted) {row.push(cell);cell='';}
+      else if (char==='\n' && !quoted) {row.push(cell);rows.push(row);row=[];cell='';}
+      else cell+=char;
+    }
+    if (cell || row.length) {row.push(cell);rows.push(row);}
+    return rows;
+  }
+  function discoverTables(text, html, DOMParserClass) {
+    const candidates=[];
+    const add=(grid,format)=>{
+      grid=grid.filter(row=>!row.every(cell=>!clean(cell)||/^:?-+:?$/.test(clean(cell)))).map(row=>row.map(clean));
+      if (!grid.length || Math.max(...grid.map(row=>row.length))<2) return;
+      if (candidates.some(table=>JSON.stringify(table.grid)===JSON.stringify(grid))) return;
+      const first=grid[0], next=grid[1];
+      const hasHeader=!!schema(first) || !!(next && first.some(cell=>/[a-z]/i.test(cell)) && !first.some(cell=>money(cell)!==null) && next.some(cell=>money(cell)!==null));
+      const table={grid,format,hasHeader};
+      const view=describeTable(table);
+      const metadata=/^(session config|session code|participation fee|total payments|mean payment)$/i.test(first[0]);
+      const known=!!schema(first), numbered=/^P\d+$/i.test(first[0]);
+      table.score=(metadata?-10000:0)+(known?10000:0)+(numbered?5000:0)+view.rows.length*Math.min(view.width,10);
+      candidates.push(table);
+    };
+    const sourceHTML=html || (/<table[\s>]/i.test(String(text)) ? text : '');
+    if (sourceHTML && DOMParserClass) {
+      const doc=new DOMParserClass().parseFromString(sourceHTML,'text/html');
+      for (const table of doc.querySelectorAll('table')) add(Array.from(table.rows,row=>Array.from(row.cells,cell=>cell.textContent)),'HTML');
+      if (candidates.length) return candidates.sort((a,b)=>b.score-a.score);
+    }
+    const normalized=String(text).replace(/\r\n?/g,'\n');
+    const blocks=(rows,format)=>{
+      let grid=[];
+      const flush=()=>{if(grid.length)add(grid,format);grid=[];};
+      for(const row of rows) {if(row.length>=2 && row.some(cell=>clean(cell)))grid.push(row);else flush();}
+      flush();
+    };
+    const lines=normalized.split('\n');
+    const pipes=lines.map(line=>{
+      if(!line.includes('|'))return [];
+      let value=line.trim();if(value.startsWith('|'))value=value.slice(1);if(value.endsWith('|'))value=value.slice(0,-1);
+      return value.split('|').map(clean);
+    });
+    const hasMarkdownSeparator=pipes.some(row=>row.length>=2&&row.every(cell=>/^:?-+:?$/.test(cell)));
+    if(hasMarkdownSeparator || lines.filter(line=>/^\s*\|.*\|\s*$/.test(line)).length>=2)blocks(pipes,'Markdown');
+    if (candidates.length) return candidates.sort((a,b)=>b.score-a.score);
+    for(const delimiter of ['\t',',',';']) {
+      const before=candidates.length;
+      blocks(delimitedRows(normalized,delimiter),delimiter==='\t'?'Text · tabs':delimiter===','?'Text · CSV':'Text · semicolons');
+      // Tabs preserve empty cells and take precedence over other text delimiters.
+      if(delimiter==='\t' && candidates.length>before)return candidates.sort((a,b)=>b.score-a.score);
+    }
+    if(!candidates.length) blocks(lines.map(line=>line.trim().split(/ {2,}/)),'Text · aligned columns');
+    return candidates.sort((a,b)=>b.score-a.score);
+  }
+  function suggestMapping(table, hasHeader=table.hasHeader) {
+    const view=describeTable(table,hasHeader);
+    const mapping={label:null,fallback:null,code:null,status:null,payoff:null,total:null};
+    const keys=hasHeader?(schema(view.headers)?.keys || view.headers.map(heading)):[];
+    for(const key of ['label','code','status','payoff','total']) {
+      const matches=keys.map((value,i)=>value===key?i:-1).filter(i=>i>=0);
+      if(matches.length===1)mapping[key]=matches[0];
+    }
+    const unique=(pattern)=>{const matches=view.headers.map((name,i)=>pattern.test(name)?i:-1).filter(i=>i>=0);return matches.length===1?matches[0]:null;};
+    if(hasHeader) {
+      if(mapping.label===null)mapping.label=unique(/^(seat|terminal|station|participant|participant id|participant label|subject|subject id)$/i);
+      if(mapping.code===null)mapping.code=unique(/^(pid|participant code|subject code|reference|id)$/i);
+      if(mapping.total===null)mapping.total=unique(/^(payment|payout|amount|amount to pay|cash payment)$/i);
+      mapping.fallback=keys.indexOf('number')>=0?keys.indexOf('number'):null;
+    }
+    // The known headerless eight-column oTree layout is already strictly checked.
+    if(!hasHeader && fromGrid(table.grid).rows.length && view.width===8) {
+      Object.assign(mapping,{label:2,fallback:0,code:1,status:5,payoff:6,total:7});
+    }
+    if(mapping.label===null && mapping.fallback!==null) {mapping.label=mapping.fallback;mapping.fallback=null;}
+    return mapping;
+  }
+  function mapTable(table, {hasHeader=table.hasHeader,mapping}={}) {
+    const view=describeTable(table,hasHeader);
+    if(!mapping || !view.rows.length)throw new Error('Choose a table with participant rows.');
+    const validIndex=value=>Number.isInteger(value)&&value>=0&&value<view.width;
+    for(const key of ['label','fallback','code','status','payoff','total']) {
+      const value=mapping[key];
+      if(value!==null && value!==undefined && !(key==='label'&&value==='row') && !validIndex(value))throw new Error('Choose valid source columns.');
+    }
+    if(!validIndex(mapping.total))throw new Error('Select the column containing the full payment amount.');
+    if(mapping.label!=='row'&&!validIndex(mapping.label)&&!validIndex(mapping.code))throw new Error('Select a Label or Code column to identify participants.');
+    if(['label','fallback','code','status','payoff'].some(key=>mapping[key]===mapping.total))throw new Error('The full payment amount must use its own column.');
+    const rows=view.rows.map((cells,index)=>{
+      if(cells.length!==view.width)throw new Error('Row '+(index+1)+' has a different number of cells. Copy a table with intact column separators.');
+      const read=key=>validIndex(mapping[key])?cells[mapping[key]]:'';
+      const row={label:mapping.label==='row'?String(index+1):read('label'),code:read('code'),status:read('status'),payoff:read('payoff'),total:read('total'),progress:'',index};
+      row.label=row.label||read('fallback');
+      if(!row.label&&!row.code)throw new Error('Row '+(index+1)+' has no Label or Code. Choose an identifier or Row number.');
+      if(money(row.total)===null)throw new Error('Row '+(index+1)+' has an invalid payment amount. Check the amount column and header setting.');
+      if(row.payoff && money(row.payoff)===null)throw new Error('Row '+(index+1)+' has an invalid bonus amount. Change or omit the Bonus column.');
+      return row;
+    });
+    const headings={...defaultHeadings};
+    if(hasHeader)for(const key of ['payoff','total'])if(validIndex(mapping[key]))headings[key]=view.headers[mapping[key]];
+    return {rows,headings};
+  }
+  const api = {parse, parsePage, parseText, parseHTML, sort, money, session, discoverTables, describeTable, suggestMapping, mapTable};
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.ParticipantParser = api;
 })(typeof globalThis !== 'undefined' ? globalThis : this);

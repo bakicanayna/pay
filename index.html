@@ -5,10 +5,10 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="description" content="Paste your oTree Payments page, sort participants, and highlight columns.">
   <title>Payments — oTree participant organizer</title>
-  <link rel="stylesheet" href="styles.css?v=de3d1c878f77">
-  <script src="parser.js?v=a832280984c6" defer></script>
+  <link rel="stylesheet" href="styles.css?v=a02dfcf71880">
+  <script src="parser.js?v=880ebbb9b67f" defer></script>
   <script src="cash.js?v=67890b128329" defer></script>
-  <script src="app.js?v=ac4748e47fd9" defer></script>
+  <script src="app.js?v=008fd7eb9cac" defer></script>
 </head>
 <body>
   <header class="app-header">
@@ -33,7 +33,21 @@
         <div id="source-help" class="source-help"><p>HTML tables, plain text and Markdown.</p><p>Only participant rows are imported. Each paste replaces the current list.</p></div>
       </aside>
       <section class="results" aria-label="Participant results">
-        <div class="table-heading"><div class="table-title"><h2>Participants</h2><span id="table-caption">No data imported</span></div><div class="table-actions"><button id="focus-toggle" class="secondary" aria-controls="source-panel" aria-expanded="true" hidden>Focus view</button><button id="export" class="secondary" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>Export CSV</button></div></div>
+        <div class="table-heading"><div class="table-title"><h2>Participants</h2><span id="table-caption">No data imported</span></div><div class="table-actions"><button id="focus-toggle" class="secondary" aria-controls="source-panel" aria-expanded="true" hidden>Focus view</button><button id="map-columns" class="secondary" aria-controls="mapping-panel" aria-expanded="false" disabled>Map columns</button><button id="export" class="secondary" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M10 2v10m-4-4 4 4 4-4M3 13v4h14v-4"/></svg>Export CSV</button></div></div>
+        <section id="mapping-panel" class="mapping-panel" aria-labelledby="mapping-title" hidden>
+          <div class="mapping-heading"><div><h3 id="mapping-title">Map columns</h3><p>Choose an identifier and the full payment amount, then review the preview.</p></div><button id="mapping-cancel" class="text-button">Cancel</button></div>
+          <div class="mapping-source"><label for="mapping-table">Source table<select id="mapping-table"></select></label><label class="mapping-header"><input id="mapping-header" type="checkbox">First row contains column names</label></div>
+          <div class="mapping-fields">
+            <label for="mapping-label">Label source<select id="mapping-label"></select></label>
+            <label for="mapping-total"><span class="mapping-field-title">Full payment amount <span class="mapping-required">Required</span></span><select id="mapping-total"></select></label>
+            <label for="mapping-fallback">When Label is empty<select id="mapping-fallback"></select></label>
+          </div>
+          <details class="mapping-more"><summary>Optional fields</summary><div class="mapping-fields"><label for="mapping-code">Code<select id="mapping-code"></select></label><label for="mapping-status">Status<select id="mapping-status"></select></label><label for="mapping-payoff">Bonus<select id="mapping-payoff"></select></label></div></details>
+          <div class="mapping-preview-heading"><h4>Payment preview</h4><span id="mapping-count"></span></div>
+          <div class="mapping-preview-scroll"><table class="mapping-preview"><thead><tr><th>Label</th><th>Code</th><th>Payment amount</th></tr></thead><tbody id="mapping-preview"></tbody></table></div>
+          <p id="mapping-message" class="mapping-message" role="status"></p>
+          <div class="mapping-actions"><button id="mapping-apply" class="primary" disabled>Use these columns</button><span>Changes apply only when you confirm.</span></div>
+        </section>
         <div class="toolbar"><div class="sort-controls"><label for="sort-key">Sort by<select id="sort-key" aria-label="Sort by"><option value="label">Label</option><option value="code">Code</option><option value="status">Status</option><option value="payoff">Payoff (bonus)</option><option value="total">Total</option></select></label><label for="sort-direction"><span class="sr-only">Order</span><select id="sort-direction" aria-label="Order"><option value="asc">Ascending</option><option value="desc">Descending</option></select></label></div><div class="view-controls"><details class="column-picker" id="column-picker"><summary>Columns <span id="column-count">5 / 5</span></summary><div class="column-popover"><p>Visible columns</p><div id="column-options"><label><input type="checkbox" data-column="label" checked><span>Label</span></label><label><input type="checkbox" data-column="code" checked><span>Code</span></label><label><input type="checkbox" data-column="status" checked><span>Status</span></label><label><input type="checkbox" data-column="payoff" checked><span>Payoff (bonus)</span></label><label><input type="checkbox" data-column="total" checked><span>Total</span></label></div><div class="column-presets"><button id="columns-all" class="text-button">All columns</button><button id="columns-payment" class="text-button">Label + Total</button></div></div></details><label class="cash-switch"><input type="checkbox" id="cash-enable" role="switch" aria-controls="cash-panel"><span>Cash breakdown</span></label></div></div>
         <section id="cash-panel" class="cash-panel" aria-labelledby="cash-title" hidden>
           <div class="cash-heading"><div><h3 id="cash-title">Prepare your cash</h3><p>USD · choose the denominations you have. Each envelope is calculated separately.</p></div><button id="cash-reset" class="text-button">Select all denominations</button></div>

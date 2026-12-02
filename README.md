@@ -18,6 +18,16 @@ When the source Label is empty, the `#` column's participant identifier (P1, P2,
 
 After import, Focus view hides Source and expands the review area. **Edit source** reopens the input without losing the table or display settings.
 
+## Map unfamiliar columns
+
+Recognized oTree layouts still import automatically. If the table cannot be recognized, **Map columns** opens with a payment preview. The same button is available after an automatic import to change the Label source, including choosing the `# / P1, P2…` column instead of a custom Label.
+
+Select the source table when a copied page contains several tables, and check whether its first row contains column names. Choose the Label source and full payment amount. Code, Status, Bonus, and a fallback for empty labels are optional. You can explicitly choose Row number when no identifier column is available.
+
+The preview shows up to five participant/payment pairs. **Use these columns** validates every payment and row width before importing; conflicting amount selections, missing identifiers, and invalid amounts block the import. Optional missing bonuses stay empty. Cancel leaves an already imported table unchanged. Applied mappings survive normal refreshes in the current tab; a new paste starts fresh, and Clear all removes the source, mapping choices, and table.
+
+Mapping supports clipboard HTML tables, raw HTML source, Markdown tables (including empty headings), tab-separated text, quoted CSV, semicolon-separated text, and text aligned with two or more spaces between columns. Plain text needs intact column boundaries; text that has lost those boundaries cannot be mapped reliably. Payment values use decimal points, with optional dollar/euro/pound/lira symbols and comma thousands separators. The cash calculator still uses USD denominations.
+
 Use **Columns** to select the fields to display, or choose **Label + Total**. The table becomes narrower for fewer columns. Entire rows alternate light blue and light yellow. Large sessions scroll with fixed-height rows and sticky headers.
 
 Hover over a Total or Cash total amount to identify its Label. Hover over a Label to see the payment amount; when rounding is active, the tooltip shows Cash total (rounded). Keyboard focus also reveals these tooltips.
@@ -43,7 +53,7 @@ Imported data and display settings are kept in session storage in the current br
 Serve this directory with any static server. Run checks with:
 
 ```sh
-node --test parser.test.cjs cash.test.cjs
+node --test parser.test.cjs mapping.test.cjs cash.test.cjs
 node --check app.js
 ```
 

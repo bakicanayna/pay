@@ -15,6 +15,7 @@ let isFocused = false;
 let sessionInfo = {config:'', code:''};
 let clipboardHTML = '';
 let inputTimer;
+let mappingTables = [], mappingConfig = null, lastMapping = null;
 let cashCacheKey = '', cashCache = null;
 const sample = `oTree\nDemo   Sessions   Rooms   Data   Server Check
 Public Goods: session '123abc' (demo)
@@ -43,7 +44,7 @@ const denominationLabel = cents => cents >= 100 ? '$' + cents / 100 : cents + '�
 function saveState() {
   try {
     if (!participants.length && !$('source').value.trim()) { sessionStorage.removeItem(storageKey); return; }
-    sessionStorage.setItem(storageKey, JSON.stringify({version:2,participants,names,sessionInfo,source:$('source').value,html:clipboardHTML,focused:isFocused,columns:[...visibleColumns],denominations:[...selectedDenominations],sort:$('sort-key').value,direction:$('sort-direction').value,cash:$('cash-enable').checked,round:$('round-enable').checked,step:$('round-step').value}));
+    sessionStorage.setItem(storageKey, JSON.stringify({version:2,participants,names,sessionInfo,source:$('source').value,html:clipboardHTML,focused:isFocused,columns:[...visibleColumns],denominations:[...selectedDenominations],sort:$('sort-key').value,direction:$('sort-direction').value,cash:$('cash-enable').checked,round:$('round-enable').checked,step:$('round-step').value,columnMapping:lastMapping}));
   } catch { message('This browser could not keep the current state for refresh. You can still use and export the table.','error'); }
 }
 function restoreState() {
@@ -56,6 +57,7 @@ function restoreState() {
     sessionInfo = {config:String(saved.sessionInfo?.config || ''),code:String(saved.sessionInfo?.code || '')};
     $('source').value = typeof saved.source === 'string' ? saved.source : '';
     clipboardHTML = typeof saved.html === 'string' ? saved.html : '';
+    lastMapping = saved.columnMapping && typeof saved.columnMapping === 'object' ? saved.columnMapping : null;
     isFocused = !!saved.focused;
     const shown = Array.isArray(saved.columns) ? saved.columns.filter(key => columns.includes(key)) : columns;
     visibleColumns.clear(); for (const key of shown.length ? shown : columns) visibleColumns.add(key);
@@ -200,28 +202,116 @@ function render() {
   $('rows').replaceChildren(fragment);
   $('empty').hidden = participants.length > 0;
   $('count').textContent = participants.length || '—';
-  $('bonus').textContent = participants.length ? amount(participants.reduce((sum,row)=>sum+ParticipantParser.money(row.payoff),0)) : '—';
+  $('bonus').textContent = participants.some(row=>row.payoff) ? amount(participants.reduce((sum,row)=>sum+(ParticipantParser.money(row.payoff)||0),0)) : '—';
   $('total').textContent = participants.length ? amount(participants.reduce((sum,row)=>sum+ParticipantParser.money(row.total),0)) : '—';
   $('row-count').textContent = participants.length + ' participants';
   $('table-caption').textContent = participants.length ? participants.length + ' imported' : 'No data imported';
   $('sort-description').textContent = names[$('sort-key').value] + ' · ' + ($('sort-direction').value === 'asc' ? 'Ascending' : 'Descending');
   $('export').disabled = !participants.length;
+  $('map-columns').disabled = !$('source').value.trim() && !clipboardHTML;
   $('clear').disabled = !$('source').value && !participants.length;
   renderCash(plan); renderFocus(); saveState();
 }
+const mappingFields = ['label','total','fallback','code','status','payoff'];
+function closeMapping() {
+  $('mapping-panel').hidden=true;
+  document.querySelector('.results').classList.remove('mapping-empty');
+  $('map-columns').setAttribute('aria-expanded','false');
+}
+function resetMapping() {
+  closeMapping();mappingTables=[];mappingConfig=null;lastMapping=null;
+  $('mapping-table').replaceChildren();$('mapping-preview').replaceChildren();
+  $('mapping-message').textContent='';$('mapping-count').textContent='';
+  for(const key of mappingFields)$('mapping-'+key).replaceChildren();
+}
+function readMappingFields() {
+  const mapping={};
+  for(const key of mappingFields){const value=$('mapping-'+key).value;mapping[key]=value===''?null:value==='row'?'row':Number(value);}
+  return mapping;
+}
+function populateMappingFields() {
+  const table=mappingTables[mappingConfig.tableIndex];
+  const view=ParticipantParser.describeTable(table,mappingConfig.hasHeader);
+  for(const key of mappingFields) {
+    const select=$('mapping-'+key);select.replaceChildren();
+    const none=document.createElement('option');none.value='';
+    none.textContent=key==='total'?'Choose a column':key==='fallback'?'Leave empty':'Not included';select.append(none);
+    if(key==='label'){const option=document.createElement('option');option.value='row';option.textContent='Row number (1, 2, …)';select.append(option);}
+    view.headers.forEach((name,index)=>{
+      const samples=[...new Set(view.rows.map(row=>row[index]).filter(Boolean))].slice(0,2).map(value=>value.length>24?value.slice(0,24)+'…':value);
+      const option=document.createElement('option');option.value=String(index);
+      option.textContent=name+(samples.length?' · '+samples.join(', '):' · empty');select.append(option);
+    });
+    select.value=mappingConfig.mapping[key]===null||mappingConfig.mapping[key]===undefined?'':String(mappingConfig.mapping[key]);
+  }
+}
+function previewMapping() {
+  $('mapping-preview').replaceChildren();$('mapping-apply').disabled=true;
+  const table=mappingTables[mappingConfig.tableIndex];
+  const view=ParticipantParser.describeTable(table,mappingConfig.hasHeader);
+  $('mapping-count').textContent=view.rows.length+' rows · showing up to 5';
+  try {
+    const page=ParticipantParser.mapTable(table,mappingConfig);
+    for(const row of page.rows.slice(0,5)){
+      const tr=document.createElement('tr');
+      for(const value of [row.label,row.code,row.total]){const td=document.createElement('td');td.textContent=value||'—';tr.append(td);}
+      $('mapping-preview').append(tr);
+    }
+    $('mapping-message').textContent='Check that each payment belongs to the correct participant.';
+    $('mapping-message').className='mapping-message';$('mapping-apply').disabled=false;
+  } catch(error) {
+    // Show the selected cells while incomplete, without treating them as an import.
+    const read=(cells,key,index)=>mappingConfig.mapping[key]==='row'?String(index+1):Number.isInteger(mappingConfig.mapping[key])?cells[mappingConfig.mapping[key]]:'';
+    for(const [index,cells] of view.rows.slice(0,5).entries()){
+      const tr=document.createElement('tr');
+      for(const value of [read(cells,'label',index)||read(cells,'fallback',index),read(cells,'code',index),read(cells,'total',index)]){const td=document.createElement('td');td.textContent=value||'—';tr.append(td);}
+      $('mapping-preview').append(tr);
+    }
+    $('mapping-message').textContent=error.message;$('mapping-message').className='mapping-message error';
+  }
+}
+function chooseMappingTable(index, previous=null) {
+  const table=mappingTables[index];
+  const hasHeader=previous?!!previous.hasHeader:table.hasHeader;
+  mappingConfig={tableIndex:index,hasHeader,mapping:previous?.mapping||ParticipantParser.suggestMapping(table,hasHeader)};
+  $('mapping-header').checked=hasHeader;$('mapping-table').value=String(index);
+  populateMappingFields();previewMapping();
+}
+function openMapping() {
+  mappingTables=ParticipantParser.discoverTables($('source').value,clipboardHTML,DOMParser);
+  if(!mappingTables.length){message('No separated columns found. Paste an HTML or Markdown table, tab-separated text, CSV, or text with at least two spaces between columns.','error');return false;}
+  $('mapping-table').replaceChildren();
+  mappingTables.forEach((table,index)=>{
+    const view=ParticipantParser.describeTable(table);
+    const option=document.createElement('option');option.value=String(index);
+    const hint=(table.hasHeader?view.headers.slice(0,2):view.rows[0]?.slice(0,2)||[]).map(value=>value.length>24?value.slice(0,24)+'…':value).join(' / ');
+    option.textContent='Table '+(index+1)+' · '+table.format+' · '+view.rows.length+' rows · '+view.width+' columns'+(hint?' · '+hint:'');
+    $('mapping-table').append(option);
+  });
+  const previous=lastMapping&&Number.isInteger(lastMapping.tableIndex)&&mappingTables[lastMapping.tableIndex]?lastMapping:null;
+  chooseMappingTable(previous?.tableIndex||0,previous);
+  $('mapping-panel').hidden=false;$('map-columns').setAttribute('aria-expanded','true');
+  document.querySelector('.results').classList.toggle('mapping-empty',!participants.length);
+  $('mapping-panel').scrollIntoView({block:'nearest'});
+  $(mappingConfig.mapping.total===null?'mapping-total':'mapping-label').focus({preventScroll:true});
+  return true;
+}
 function process({enterFocus = false} = {}) {
+  closeMapping();
   sessionInfo = ParticipantParser.session($('source').value,clipboardHTML,DOMParser);
   if (!$('source').value.trim() && !clipboardHTML) { participants=[]; render(); message('Paste your oTree Payments page first.'); return; }
   try {
-    const page = ParticipantParser.parsePage($('source').value,clipboardHTML,DOMParser);
+    const tables=lastMapping?ParticipantParser.discoverTables($('source').value,clipboardHTML,DOMParser):null;
+    const page = lastMapping&&tables[lastMapping.tableIndex]?ParticipantParser.mapTable(tables[lastMapping.tableIndex],lastMapping):ParticipantParser.parsePage($('source').value,clipboardHTML,DOMParser);
     participants=page.rows; names=page.headings;
     if (enterFocus) isFocused=true;
     render(); if(enterFocus) $('focus-toggle').focus({preventScroll:true});
     const blank=participants.filter(row=>!row.label).length;
     message(participants.length+' participants imported.'+(blank?' '+blank+(blank===1?' row has an empty Label.':' rows have an empty Label.') : ''),'success');
-  } catch(error) { participants=[]; render(); message(error.message,'error'); }
+  } catch(error) { participants=[]; render(); if(openMapping())message('Choose the source columns in Map columns, then review and apply the preview.');else message(error.message,'error'); }
 }
 function clearAll() {
+  resetMapping();
   clearTimeout(inputTimer); $('source').value=''; clipboardHTML=''; participants=[]; names={...defaultNames}; sessionInfo={config:'',code:''}; isFocused=false;
   visibleColumns.clear(); for(const key of columns) visibleColumns.add(key);
   selectedDenominations.clear(); for(const d of denominations) selectedDenominations.add(d);
@@ -232,14 +322,27 @@ function clearAll() {
 $('source').addEventListener('paste',event=>{
   const text=event.clipboardData?.getData('text/plain')||'', html=event.clipboardData?.getData('text/html')||'';
   if(!text&&!html)return;
-  event.preventDefault(); $('source').value=text||new DOMParser().parseFromString(html,'text/html').body.textContent; clipboardHTML=html;
+  event.preventDefault(); resetMapping(); $('source').value=text||new DOMParser().parseFromString(html,'text/html').body.textContent; clipboardHTML=html;
   clearTimeout(inputTimer); process({enterFocus:true});
 });
-$('source').addEventListener('input',()=>{clipboardHTML='';clearTimeout(inputTimer);inputTimer=setTimeout(process,350);});
+$('source').addEventListener('input',()=>{resetMapping();clipboardHTML='';clearTimeout(inputTimer);inputTimer=setTimeout(process,350);});
 $('process').addEventListener('click',()=>{clearTimeout(inputTimer);process({enterFocus:true});});
-function loadSample(){clearTimeout(inputTimer);clipboardHTML='';$('source').value=sample;process({enterFocus:true});}
+function loadSample(){resetMapping();clearTimeout(inputTimer);clipboardHTML='';$('source').value=sample;process({enterFocus:true});}
 $('sample').addEventListener('click',loadSample); $('empty-sample').addEventListener('click',loadSample);
 $('clear').addEventListener('click',clearAll);
+$('map-columns').addEventListener('click',openMapping);
+$('mapping-table').addEventListener('change',()=>chooseMappingTable(Number($('mapping-table').value)));
+$('mapping-header').addEventListener('change',()=>{mappingConfig.hasHeader=$('mapping-header').checked;populateMappingFields();previewMapping();});
+for(const key of mappingFields)$('mapping-'+key).addEventListener('change',()=>{mappingConfig.mapping=readMappingFields();previewMapping();});
+$('mapping-cancel').addEventListener('click',()=>{closeMapping();$('map-columns').focus();});
+$('mapping-apply').addEventListener('click',()=>{
+  try{
+    const page=ParticipantParser.mapTable(mappingTables[mappingConfig.tableIndex],mappingConfig);
+    participants=page.rows;names=page.headings;sessionInfo=ParticipantParser.session($('source').value,clipboardHTML,DOMParser);
+    lastMapping={tableIndex:mappingConfig.tableIndex,hasHeader:mappingConfig.hasHeader,mapping:{...mappingConfig.mapping}};
+    closeMapping();isFocused=true;render();message(participants.length+' participants imported with your column choices.','success');$('focus-toggle').focus({preventScroll:true});
+  }catch(error){$('mapping-message').textContent=error.message;$('mapping-message').className='mapping-message error';$('mapping-apply').disabled=true;}
+});
 $('focus-toggle').addEventListener('click',()=>{isFocused=!isFocused;renderFocus();saveState();if(!isFocused)$('source').focus();});
 for(const id of ['sort-key','sort-direction','cash-enable','round-enable','round-step']) $(id).addEventListener('change',render);
 for(const input of document.querySelectorAll('[data-column]')) input.addEventListener('change',()=>{

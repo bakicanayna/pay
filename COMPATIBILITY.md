@@ -68,6 +68,10 @@ All **43 demo payment pages** were then reopened. For each one, actual Select al
 
 ## Regression checks and scope
 
-`node --test parser.test.cjs cash.test.cjs` passes 34 tests, including the reported headerless crazy_eights clipboard, malformed headerless rows, current-layout empty cells, linked Markdown, vertical headings, custom payment names with auxiliary columns, populated stopped_at, nonzero amounts, sorting, cash calculation, and rounding. The current-layout fixture comes from public_goods and the headerless regression fixture from crazy_eights; populated stopped_at/custom-name cases are synthetic regression inputs.
+`node --test parser.test.cjs mapping.test.cjs cash.test.cjs` passes 46 tests, including the reported headerless crazy_eights clipboard, malformed headerless rows, current-layout empty cells, linked Markdown, vertical headings, custom payment names with auxiliary columns, populated stopped_at, nonzero amounts, sorting, cash calculation, and rounding. The current-layout fixture comes from public_goods and the headerless regression fixture from crazy_eights; populated stopped_at/custom-name cases are synthetic regression inputs.
 
 The live demo sessions were inspected in their initial state, with zero payments and blank labels/statuses. Games were not completed. The separate PayPal/Venmo tab redirected to admin login and could not be inspected; provider-specific payment exports are outside this Summary-table audit. This audit does not claim support for every custom oTree admin template or future version.
+
+## Manual mapping for other layouts
+
+Unrecognized tables now open a manual mapping preview rather than requiring another game-specific parser. HTML, raw HTML, Markdown, tab-separated text, CSV, semicolon-separated text, and aligned text share the same mapping and row validation. Browser checks covered unknown HTML, raw HTML, Markdown, tab-separated and CSV layouts, explicit Label versus participant-number choices, header correction, saved mappings after refresh, reimport with saved choices, Clear all, and the downloaded mapped CSV. Known oTree imports remain automatic. Mapping requires preserved cell separators and valid decimal-point payment amounts; it does not reconstruct arbitrary flattened text or infer a currency conversion.
